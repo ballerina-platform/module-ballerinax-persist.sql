@@ -36,12 +36,14 @@ rootProject.name = 'ballerinax-persist.sql'
 
 include ':checkstyle'
 include ':persist.sql-native'
+include ':persist.sql-test-utils'
 include ':persist.sql-ballerina'
 include 'persist.sql-compiler-plugin'
 include 'persist.sql-compiler-plugin-test'
 
 project(':checkstyle').projectDir = file("build-config${File.separator}checkstyle")
 project(':persist.sql-native').projectDir = file('native')
+project(':persist.sql-test-utils').projectDir = file('test-utils')
 project(':persist.sql-ballerina').projectDir = file('ballerina')
 project(':persist.sql-compiler-plugin').projectDir = file('compiler-plugin')
 project(':persist.sql-compiler-plugin-test').projectDir = file('compiler-plugin-test')

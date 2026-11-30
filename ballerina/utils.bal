@@ -14,6 +14,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
+import ballerina/jballerina.java;
 import ballerina/sql;
 import ballerina/persist;
 
@@ -84,3 +85,23 @@ isolated function arrayToParameterizedQuery(string[] arr, sql:ParameterizedQuery
     }
     return query;
 }
+
+isolated function hasValueClass(typedesc<record {}> targetType) returns boolean = @java:Method {
+    'class: "io.ballerina.stdlib.persist.sql.Utils"
+} external;
+
+isolated function createRecord(record {} row, typedesc<record {}> targetType) returns record {}|error = @java:Method {
+    'class: "io.ballerina.stdlib.persist.sql.Utils"
+} external;
+
+isolated function createArray(record {}[] records, typedesc<record {}> targetType) returns record {}[] = @java:Method {
+    'class: "io.ballerina.stdlib.persist.sql.Utils"
+} external;
+
+isolated function createRelatedRecords(record {} row, string 'field, record {}[] related) returns record {}[]|error = @java:Method {
+    'class: "io.ballerina.stdlib.persist.sql.Utils"
+} external;
+
+isolated function getRowType(typedesc<record {}> targetType) returns typedesc<record {}> = @java:Method {
+    'class: "io.ballerina.stdlib.persist.sql.Utils"
+} external;

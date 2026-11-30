@@ -29,3 +29,7 @@ groupId = "io.ballerina.stdlib"
 artifactId = "sql-native"
 version = "@sql.native.version@"
 path = "./lib/sql-native-@sql.native.version@.jar"
+
+[[platform.java21.dependency]]
+path = "../test-utils/build/libs/persist.sql-test-utils-@project.version@.jar"
+scope = "testOnly"

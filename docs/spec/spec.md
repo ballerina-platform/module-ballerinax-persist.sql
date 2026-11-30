@@ -3,7 +3,7 @@
 _Owners_: @daneshk @niveathika  
 _Reviewers_: @daneshk  
 _Created_: 2026/11/06  
-_Updated_: 2026/11/06  
+_Updated_: 2026/11/30  
 _Edition_: Swan Lake  
 
 ## Introduction
@@ -43,6 +43,7 @@ The key words MUST, MUST NOT, REQUIRED, SHALL, SHALL NOT, SHOULD, SHOULD NOT, RE
     - [5.5. Errors](#55-errors)
         - [5.5.1. Database error classification](#551-database-error-classification)
         - [5.5.2. Errors per operation](#552-errors-per-operation)
+    - [5.6. Target types created at run time](#56-target-types-created-at-run-time)
 - [6. Security considerations](#6-security-considerations)
 - [References](#references)
 
@@ -385,6 +386,15 @@ The resource methods of the SQL client return these errors. The error types are 
 | `delete` | `persist:NotFoundError` when no row has the identity, from a read before the deletion. `persist:ConstraintViolationError` when another row refers to the row through a foreign key. |
 
 Any other failure of a resource method is returned as a `persist:Error` with the message of the database error. The errors of the native SQL methods are specified in [5.3](#53-native-sql-methods).
+
+### 5.6. Target types created at run time
+
+1. The target type of `get` by identity and `get` many can be a record type that native code creates at run time, for example with `TypeCreator.createRecordType`, instead of a type that a package declares. The client selects the columns and joins the related entities of such a type as it does for a declared type with the same fields.
+2. A type created at run time has no compiled value class, so a value of it cannot be created by its name, which `cloneWithType` does. The client tells such a type by that: creating a value by the name and the module of the type fails.
+3. For such a type, the client creates each row as a value of the type itself. Each field of the type that the row holds is converted as `cloneWithType` converts it, in the order of the fields of the type. A field whose type is a record type other than the `ballerina/time` records, or an array of one, holds related records, which are created from their rows in the same way.
+4. A row that cannot be converted returns the error that a declared target type returns.
+5. A target type that has a compiled value class is converted with `cloneWithType`.
+6. Two types created at run time with the same name and module MUST have the same fields, because the Ballerina runtime caches the types it derives from a record type, such as its array type, by that name.
 
 ## 6. Security considerations
 

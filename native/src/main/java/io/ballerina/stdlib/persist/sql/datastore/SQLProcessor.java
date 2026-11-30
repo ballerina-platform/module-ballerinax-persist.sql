@@ -120,8 +120,7 @@ public class SQLProcessor {
 
         RecordType recordTypeWithIdFields = getRecordTypeWithKeyFields(keyFields, recordType);
         BTypedesc targetTypeWithIdFields = ValueCreator.createTypedescValue(recordTypeWithIdFields);
-        BTypedesc rowsType = ValueCreator.createTypedescValue(TypeCreator.createArrayType(
-                targetType.getDescribingType()));
+        BTypedesc rowsType = ValueCreator.createTypedescValue(Utils.createArrayType(targetType));
         BArray[] metadata = getMetadata(recordType);
         BArray fields = metadata[0];
         BArray includes = metadata[1];

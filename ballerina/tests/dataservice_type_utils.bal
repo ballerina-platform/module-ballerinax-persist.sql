@@ -16,7 +16,8 @@
 
 import ballerina/jballerina.java;
 
-// Builds a record type at run time with the named fields of a persist type, each a field or `relation.field`.
+// Builds the type that `ballerina/dataservice` builds for a read that names its fields, each a field or
+// `relation.field` of a to-one relation.
 isolated function selectFields(typedesc<record {}> targetType, string[] fields) returns typedesc<targetType> = @java:Method {
-    'class: "io.ballerina.stdlib.persist.sql.testutils.RuntimeTypes"
+    'class: "io.ballerina.stdlib.persist.sql.testutils.DataServiceTypes"
 } external;

@@ -20,11 +20,8 @@ package io.ballerina.stdlib.persist.sql.testutils;
 
 import io.ballerina.runtime.api.creators.TypeCreator;
 import io.ballerina.runtime.api.creators.ValueCreator;
-import io.ballerina.runtime.api.types.ArrayType;
 import io.ballerina.runtime.api.types.Field;
 import io.ballerina.runtime.api.types.RecordType;
-import io.ballerina.runtime.api.types.Type;
-import io.ballerina.runtime.api.types.TypeTags;
 import io.ballerina.runtime.api.utils.TypeUtils;
 import io.ballerina.runtime.api.values.BArray;
 import io.ballerina.runtime.api.values.BTypedesc;
@@ -35,18 +32,20 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Builds record types at run time, which have no compiled value class, for the tests.
+ * Builds the record types that `ballerina/dataservice` builds at run time for a read that names its fields.
  */
-public final class RuntimeTypes {
+public final class DataServiceTypes {
 
-    private RuntimeTypes() {
+    private static final String DATA_SERVICE_TYPE_PREFIX = "$anon$DataserviceDynamicRec$";
+
+    private DataServiceTypes() {
     }
 
     /**
-     * Builds a record type with some of the fields of a record type.
+     * Builds a data service type with some of the fields of a record type.
      *
      * @param targetType the record type
-     * @param fields     the fields to keep, each a field name or `relation.field`
+     * @param fields     the fields to keep, each a field name or `relation.field` of a to-one relation
      * @return the type, with a type of the same kind for each relation
      */
     public static BTypedesc selectFields(BTypedesc targetType, BArray fields) {
@@ -68,15 +67,12 @@ public final class RuntimeTypes {
         }
         related.forEach((name, relatedNames) -> {
             Field field = type.getFields().get(name);
-            Type fieldType = TypeUtils.getImpliedType(field.getFieldType());
-            Type relatedType = fieldType.getTag() == TypeTags.ARRAY_TAG
-                    ? TypeCreator.createArrayType(select((RecordType) TypeUtils.getImpliedType(
-                            ((ArrayType) fieldType).getElementType()), relatedNames))
-                    : select((RecordType) fieldType, relatedNames);
+            RecordType relatedType = select((RecordType) TypeUtils.getImpliedType(field.getFieldType()),
+                    relatedNames);
             selected.put(name, TypeCreator.createField(relatedType, name, field.getFlags()));
         });
         // The runtime caches array types by the name of their member type, so the name tells the fields apart.
-        return TypeCreator.createRecordType("$anon$" + type.getName() + "$" + String.join(",", names),
+        return TypeCreator.createRecordType(DATA_SERVICE_TYPE_PREFIX + type.getName() + "$" + String.join(",", names),
                 type.getPackage(), type.getFlags(), selected, null, true, type.getTypeFlags());
     }
 }

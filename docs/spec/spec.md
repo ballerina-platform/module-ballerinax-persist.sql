@@ -43,7 +43,7 @@ The key words MUST, MUST NOT, REQUIRED, SHALL, SHALL NOT, SHOULD, SHOULD NOT, RE
     - [5.5. Errors](#55-errors)
         - [5.5.1. Database error classification](#551-database-error-classification)
         - [5.5.2. Errors per operation](#552-errors-per-operation)
-    - [5.6. Target types created at run time](#56-target-types-created-at-run-time)
+    - [5.6. Target types of the data service](#56-target-types-of-the-data-service)
 - [6. Security considerations](#6-security-considerations)
 - [References](#references)
 
@@ -387,14 +387,15 @@ The resource methods of the SQL client return these errors. The error types are 
 
 Any other failure of a resource method is returned as a `persist:Error` with the message of the database error. The errors of the native SQL methods are specified in [5.3](#53-native-sql-methods).
 
-### 5.6. Target types created at run time
+### 5.6. Target types of the data service
 
-1. The target type of `get` by identity and `get` many can be a record type that native code creates at run time, for example with `TypeCreator.createRecordType`, instead of a type that a package declares. The client selects the columns and joins the related entities of such a type as it does for a declared type with the same fields.
-2. A type created at run time has no compiled value class, so a value of it cannot be created by its name, which `cloneWithType` does. The client tells such a type by that: creating a value by the name and the module of the type fails.
-3. For such a type, the client creates each row as a value of the type itself. Each field of the type that the row holds is converted as `cloneWithType` converts it, in the order of the fields of the type. A field whose type is a record type other than the `ballerina/time` records, or an array of one, holds related records, which are created from their rows in the same way.
-4. A row that cannot be converted returns the error that a declared target type returns.
-5. A target type that has a compiled value class is converted with `cloneWithType`.
-6. Two types created at run time with the same name and module MUST have the same fields, because the Ballerina runtime caches the types it derives from a record type, such as its array type, by that name.
+1. `ballerina/dataservice` builds, at run time, the target type of a read that names its fields. Such a type is a closed record type whose name starts with `$anon$DataserviceDynamicRec$`. The target type of `get` by identity and `get` many can be such a type. Record types created at run time in any other way are not supported as target types.
+2. The client selects the columns and joins the to-one related entities of a data service type as it does for a declared type with the same fields.
+3. A data service type has no compiled value class, so `cloneWithType` cannot create its values. The client creates each row as a value of the type itself: each field of the type that the row holds is converted as `cloneWithType` converts it, in the order of the fields of the type. A field whose type is a data service type holds a to-one related record, which is created from its row in the same way.
+4. Every field of a data service type MUST be optional and without a default value. The client leaves out a field that the row does not hold, and neither fills in default values nor reports a missing field.
+5. A data service type MUST NOT hold a to-many relation.
+6. A row that cannot be converted returns the error that a declared target type returns.
+7. Two data service types with the same name and module MUST have the same fields, because the Ballerina runtime caches the types it derives from a record type, such as its array type, by that name.
 
 ## 6. Security considerations
 

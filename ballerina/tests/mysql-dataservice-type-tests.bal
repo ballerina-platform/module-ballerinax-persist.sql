@@ -18,11 +18,11 @@ import ballerina/persist;
 import ballerina/test;
 
 @test:Config {
-    groups: ["runtime-type", "h2"],
-    dependsOn: [h2EmployeeRelationsTest, h2DepartmentRelationsReadAsListTest]
+    groups: ["dataservice-type", "mysql"],
+    dependsOn: [mysqlEmployeeRelationsTest, mysqlDepartmentRelationsReadAsListTest]
 }
-function h2RuntimeTypeFieldsTest() returns error? {
-    H2RainierClient rainierClient = check new ();
+function mysqlDataServiceTypeFieldsTest() returns error? {
+    MySQLRainierClient rainierClient = check new ();
     EmployeeTargetType targetType = selectFields(EmployeeWithRelations, ["lastName", "gender", "hireDate"]);
 
     stream<EmployeeWithRelations, persist:Error?> employeeStream = rainierClient->/employees(targetType);
@@ -40,11 +40,11 @@ function h2RuntimeTypeFieldsTest() returns error? {
 }
 
 @test:Config {
-    groups: ["runtime-type", "h2"],
-    dependsOn: [h2EmployeeRelationsTest, h2DepartmentRelationsReadAsListTest]
+    groups: ["dataservice-type", "mysql"],
+    dependsOn: [mysqlEmployeeRelationsTest, mysqlDepartmentRelationsReadAsListTest]
 }
-function h2RuntimeTypeToOneTest() returns error? {
-    H2RainierClient rainierClient = check new ();
+function mysqlDataServiceTypeToOneTest() returns error? {
+    MySQLRainierClient rainierClient = check new ();
     EmployeeTargetType targetType = selectFields(EmployeeWithRelations,
             ["empNo", "firstName", "department.deptName", "workspace.workspaceId", "workspace.workspaceType"]);
     EmployeeWithRelations expected = {
@@ -66,37 +66,28 @@ function h2RuntimeTypeToOneTest() returns error? {
 }
 
 @test:Config {
-    groups: ["runtime-type", "h2"],
-    dependsOn: [h2EmployeeRelationsTest, h2DepartmentRelationsReadAsListTest]
+    groups: ["dataservice-type", "mysql"],
+    dependsOn: [mysqlEmployeeRelationsTest, mysqlDepartmentRelationsReadAsListTest]
 }
-function h2RuntimeTypeToManyTest() returns error? {
-    H2RainierClient rainierClient = check new ();
-    DepartmentTargetType targetType = selectFields(DepartmentWithRelations,
-            ["deptName", "employees.firstName", "employees.gender"]);
-    DepartmentWithRelations expected = {
-        deptName: "Marketing",
-        employees: [{firstName: "Tom", gender: MALE}, {firstName: "Jane", gender: FEMALE}]
-    };
+function mysqlDataServiceTypeListTest() returns error? {
+    MySQLRainierClient rainierClient = check new ();
+    DepartmentTargetType targetType = selectFields(DepartmentWithRelations, ["deptName"]);
 
-    stream<DepartmentWithRelations, persist:Error?> departmentStream = rainierClient->/departments(targetType);
-    DepartmentWithRelations[] departments = check from DepartmentWithRelations department in departmentStream
-        select department;
-    test:assertTrue(departments.indexOf(expected) is int, "Expected department not found.");
-
-    DepartmentWithRelations[] listed = check rainierClient->/departments/list(targetType);
-    test:assertEquals(listed, departments);
-
-    DepartmentWithRelations retrieved = check rainierClient->/departments/["department-12"](targetType);
-    test:assertEquals(retrieved, expected);
+    DepartmentWithRelations[] departments = check rainierClient->/departments/list(targetType);
+    test:assertTrue(departments.indexOf(<DepartmentWithRelations>{deptName: "Marketing"}) is int,
+            "Expected department not found.");
+    foreach DepartmentWithRelations department in departments {
+        test:assertEquals(department.keys(), ["deptName"]);
+    }
     check rainierClient.close();
 }
 
 @test:Config {
-    groups: ["runtime-type", "h2"],
-    dependsOn: [h2EmployeeRelationsTest, h2DepartmentRelationsReadAsListTest]
+    groups: ["dataservice-type", "mysql"],
+    dependsOn: [mysqlEmployeeRelationsTest, mysqlDepartmentRelationsReadAsListTest]
 }
-function h2RuntimeTypeNotFoundTest() returns error? {
-    H2RainierClient rainierClient = check new ();
+function mysqlDataServiceTypeNotFoundTest() returns error? {
+    MySQLRainierClient rainierClient = check new ();
     EmployeeTargetType targetType = selectFields(EmployeeWithRelations, ["firstName", "department.deptName"]);
     EmployeeWithRelations|persist:Error retrieved = rainierClient->/employees/["invalid-employee-id"](targetType);
     test:assertTrue(retrieved is persist:NotFoundError);

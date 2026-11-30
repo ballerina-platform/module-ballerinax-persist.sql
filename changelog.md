@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- [Support target types that are created at run time in the `get` methods of SQL clients](https://github.com/ballerina-platform/ballerina-library/issues/9948)
+- [Support the target types that `ballerina/dataservice` builds for a read that names its fields in the `get` methods of SQL clients](https://github.com/ballerina-platform/ballerina-library/issues/9948)
 
 ## [1.8.0] - 2026-05-11
 

@@ -18,11 +18,11 @@ import ballerina/persist;
 import ballerina/test;
 
 @test:Config {
-    groups: ["runtime-type", "mysql"],
-    dependsOn: [mysqlEmployeeRelationsTest, mysqlDepartmentRelationsReadAsListTest]
+    groups: ["dataservice-type", "postgresql"],
+    dependsOn: [postgresqlEmployeeRelationsTest, postgresqlDepartmentRelationsReadAsListTest]
 }
-function mysqlRuntimeTypeFieldsTest() returns error? {
-    MySQLRainierClient rainierClient = check new ();
+function postgresqlDataServiceTypeFieldsTest() returns error? {
+    PostgreSQLRainierClient rainierClient = check new ();
     EmployeeTargetType targetType = selectFields(EmployeeWithRelations, ["lastName", "gender", "hireDate"]);
 
     stream<EmployeeWithRelations, persist:Error?> employeeStream = rainierClient->/employees(targetType);
@@ -40,11 +40,11 @@ function mysqlRuntimeTypeFieldsTest() returns error? {
 }
 
 @test:Config {
-    groups: ["runtime-type", "mysql"],
-    dependsOn: [mysqlEmployeeRelationsTest, mysqlDepartmentRelationsReadAsListTest]
+    groups: ["dataservice-type", "postgresql"],
+    dependsOn: [postgresqlEmployeeRelationsTest, postgresqlDepartmentRelationsReadAsListTest]
 }
-function mysqlRuntimeTypeToOneTest() returns error? {
-    MySQLRainierClient rainierClient = check new ();
+function postgresqlDataServiceTypeToOneTest() returns error? {
+    PostgreSQLRainierClient rainierClient = check new ();
     EmployeeTargetType targetType = selectFields(EmployeeWithRelations,
             ["empNo", "firstName", "department.deptName", "workspace.workspaceId", "workspace.workspaceType"]);
     EmployeeWithRelations expected = {
@@ -66,37 +66,28 @@ function mysqlRuntimeTypeToOneTest() returns error? {
 }
 
 @test:Config {
-    groups: ["runtime-type", "mysql"],
-    dependsOn: [mysqlEmployeeRelationsTest, mysqlDepartmentRelationsReadAsListTest]
+    groups: ["dataservice-type", "postgresql"],
+    dependsOn: [postgresqlEmployeeRelationsTest, postgresqlDepartmentRelationsReadAsListTest]
 }
-function mysqlRuntimeTypeToManyTest() returns error? {
-    MySQLRainierClient rainierClient = check new ();
-    DepartmentTargetType targetType = selectFields(DepartmentWithRelations,
-            ["deptName", "employees.firstName", "employees.gender"]);
-    DepartmentWithRelations expected = {
-        deptName: "Marketing",
-        employees: [{firstName: "Tom", gender: MALE}, {firstName: "Jane", gender: FEMALE}]
-    };
+function postgresqlDataServiceTypeListTest() returns error? {
+    PostgreSQLRainierClient rainierClient = check new ();
+    DepartmentTargetType targetType = selectFields(DepartmentWithRelations, ["deptName"]);
 
-    stream<DepartmentWithRelations, persist:Error?> departmentStream = rainierClient->/departments(targetType);
-    DepartmentWithRelations[] departments = check from DepartmentWithRelations department in departmentStream
-        select department;
-    test:assertTrue(departments.indexOf(expected) is int, "Expected department not found.");
-
-    DepartmentWithRelations[] listed = check rainierClient->/departments/list(targetType);
-    test:assertEquals(listed, departments);
-
-    DepartmentWithRelations retrieved = check rainierClient->/departments/["department-12"](targetType);
-    test:assertEquals(retrieved, expected);
+    DepartmentWithRelations[] departments = check rainierClient->/departments/list(targetType);
+    test:assertTrue(departments.indexOf(<DepartmentWithRelations>{deptName: "Marketing"}) is int,
+            "Expected department not found.");
+    foreach DepartmentWithRelations department in departments {
+        test:assertEquals(department.keys(), ["deptName"]);
+    }
     check rainierClient.close();
 }
 
 @test:Config {
-    groups: ["runtime-type", "mysql"],
-    dependsOn: [mysqlEmployeeRelationsTest, mysqlDepartmentRelationsReadAsListTest]
+    groups: ["dataservice-type", "postgresql"],
+    dependsOn: [postgresqlEmployeeRelationsTest, postgresqlDepartmentRelationsReadAsListTest]
 }
-function mysqlRuntimeTypeNotFoundTest() returns error? {
-    MySQLRainierClient rainierClient = check new ();
+function postgresqlDataServiceTypeNotFoundTest() returns error? {
+    PostgreSQLRainierClient rainierClient = check new ();
     EmployeeTargetType targetType = selectFields(EmployeeWithRelations, ["firstName", "department.deptName"]);
     EmployeeWithRelations|persist:Error retrieved = rainierClient->/employees/["invalid-employee-id"](targetType);
     test:assertTrue(retrieved is persist:NotFoundError);

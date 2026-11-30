@@ -26,14 +26,14 @@ public class PersistSQLStream {
     private typedesc<record {}>[] typeDescriptions;
     private SQLClient? persistClient;
     private typedesc<record {}> targetType;
-    private boolean targetHasValueClass;
+    private boolean isDataServiceTarget;
 
     public isolated function init(stream<record {}, sql:Error?>? anydataStream, typedesc<record {}> targetType, string[] fields, string[] include, any[] typeDescriptions, SQLClient persistClient, persist:Error? err = ()) {
         self.anydataStream = anydataStream;
         self.fields = fields;
         self.include = include;
         self.targetType = targetType;
-        self.targetHasValueClass = hasValueClass(targetType);
+        self.isDataServiceTarget = isDataServiceType(targetType);
 
         typedesc<record {}>[] typeDescriptionsArray = [];
         foreach any typeDescription in typeDescriptions {
@@ -71,8 +71,8 @@ public class PersistSQLStream {
                         _ = value.remove(keyField);
                     }
                 }
-                record {}|error result = self.targetHasValueClass ? value.cloneWithType(self.targetType)
-                    : createRecord(value, self.targetType);
+                record {}|error result = self.isDataServiceTarget ? createDataServiceRecord(value, self.targetType)
+                    : value.cloneWithType(self.targetType);
                 if result is error {
                     return error persist:Error("Error occurred while converting to the record: " +
                                 result.detail().toString());

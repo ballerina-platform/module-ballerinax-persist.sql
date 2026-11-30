@@ -106,7 +106,8 @@ public isolated client class SQLClient {
         if result is record {} {
             check self.getManyRelations(result, fields, include, typeDescriptions);
             self.removeUnwantedFields(result, fields);
-            result = hasValueClass(rowType) ? result.cloneWithType(rowType) : createRecord(result, rowType);
+            result = isDataServiceType(rowType) ? createDataServiceRecord(result, rowType)
+                : result.cloneWithType(rowType);
         }
 
         if result is error {
@@ -188,10 +189,10 @@ public isolated client class SQLClient {
             stream<record {}, persist:Error?> persistStream = new (persistStreamObj);
             record {}[] rows = check from record {} row in persistStream
                 select row;
-            if hasValueClass(rowType) {
-                return check rows.cloneWithType(rowsType);
+            if isDataServiceType(rowType) {
+                return createDataServiceRecords(rows, rowType);
             }
-            return createArray(rows, rowType);
+            return check rows.cloneWithType(rowsType);
         } on fail error err {
             if err is persist:Error {
                 return err;
@@ -275,9 +276,7 @@ public isolated client class SQLClient {
                 ` WHERE`, check self.getWhereClauses(whereFilter, true)
             );
             logQuery("SQL select query : ", query);
-            boolean hasClass = hasValueClass(joinRelationTypedesc);
-            stream<record {}, sql:Error?> joinStream = self.dbClient->query(query,
-                hasClass ? joinRelationTypedesc : getRowType(joinRelationTypedesc));
+            stream<record {}, sql:Error?> joinStream = self.dbClient->query(query, joinRelationTypedesc);
             record {}[]|error arr = from record {} item in joinStream
                 select item;
 
@@ -285,15 +284,7 @@ public isolated client class SQLClient {
                 return <persist:Error>error(arr.message());
             }
 
-            if hasClass {
-                'object[joinMetadata.fieldName] = persist:convertToArray(joinRelationTypedesc, arr);
-                continue;
-            }
-            record {}[]|error related = createRelatedRecords('object, joinMetadata.fieldName, arr);
-            if related is error {
-                return <persist:Error>error(related.message());
-            }
-            'object[joinMetadata.fieldName] = related;
+            'object[joinMetadata.fieldName] = persist:convertToArray(joinRelationTypedesc, arr);
         }
     }
 

@@ -1,6 +1,7 @@
 [container.image]
 repository = "ballerina"
 name = "persist_client_mysql"
+base = "ballerina/jvm-runtime:4.0"
 
 [cloud.deployment]
 min_memory = "512Mi"

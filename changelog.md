@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- [Read the to-many relations of a list of records with one query for each batch of records, not one for each record](https://github.com/ballerina-platform/ballerina-library/issues/9375)
+
 ## [1.8.0] - 2026-05-11
 
 ### Added

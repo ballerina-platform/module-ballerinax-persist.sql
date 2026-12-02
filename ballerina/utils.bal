@@ -14,6 +14,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
+import ballerina/jballerina.java;
 import ballerina/sql;
 import ballerina/persist;
 
@@ -84,3 +85,7 @@ isolated function arrayToParameterizedQuery(string[] arr, sql:ParameterizedQuery
     }
     return query;
 }
+
+isolated function createLinkedType(typedesc<record {}> relationType, string linkField) returns typedesc<record {}> = @java:Method {
+    'class: "io.ballerina.stdlib.persist.sql.Utils"
+} external;

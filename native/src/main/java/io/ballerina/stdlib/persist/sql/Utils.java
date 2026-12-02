@@ -20,6 +20,9 @@ package io.ballerina.stdlib.persist.sql;
 
 import io.ballerina.runtime.api.creators.TypeCreator;
 import io.ballerina.runtime.api.creators.ValueCreator;
+import io.ballerina.runtime.api.flags.SymbolFlags;
+import io.ballerina.runtime.api.flags.TypeFlags;
+import io.ballerina.runtime.api.types.Field;
 import io.ballerina.runtime.api.types.PredefinedTypes;
 import io.ballerina.runtime.api.types.RecordType;
 import io.ballerina.runtime.api.utils.TypeUtils;
@@ -27,8 +30,14 @@ import io.ballerina.runtime.api.values.BArray;
 import io.ballerina.runtime.api.values.BError;
 import io.ballerina.runtime.api.values.BObject;
 import io.ballerina.runtime.api.values.BStream;
+import io.ballerina.runtime.api.values.BString;
 import io.ballerina.runtime.api.values.BTypedesc;
 
+import java.util.HashMap;
+import java.util.Map;
+
+import static io.ballerina.stdlib.persist.Constants.BALLERINA_ANNOTATIONS_MODULE;
+import static io.ballerina.stdlib.persist.Constants.DEFAULT_STREAM_CONSTRAINT_NAME;
 import static io.ballerina.stdlib.persist.ErrorGenerator.getBasicPersistError;
 import static io.ballerina.stdlib.persist.sql.Constants.PERSIST_SQL_STREAM;
 import static io.ballerina.stdlib.persist.sql.ModuleUtils.getModule;
@@ -71,4 +80,21 @@ public class Utils {
                 io.ballerina.stdlib.persist.sql.Constants.PERSIST_NATIVE_SQL_STREAM, sqlStream, error);
     }
 
+    /**
+     * Creates the row type of a query that reads the related records of many records at once: the type of the
+     * related record, with an optional `string` field that holds the link value of a row.
+     *
+     * @param relationType the type of the related record
+     * @param linkField    the name of the field that holds the link value
+     * @return the row type
+     */
+    public static BTypedesc createLinkedType(BTypedesc relationType, BString linkField) {
+        RecordType type = (RecordType) TypeUtils.getImpliedType(relationType.getDescribingType());
+        Map<String, Field> fields = new HashMap<>(type.getFields());
+        String name = linkField.getValue();
+        fields.put(name, TypeCreator.createField(PredefinedTypes.TYPE_STRING, name, SymbolFlags.OPTIONAL));
+        return ValueCreator.createTypedescValue(TypeCreator.createRecordType(DEFAULT_STREAM_CONSTRAINT_NAME,
+                BALLERINA_ANNOTATIONS_MODULE, 1, fields, null, true,
+                TypeFlags.asMask(TypeFlags.ANYDATA, TypeFlags.PURETYPE)));
+    }
 }

@@ -183,7 +183,6 @@ public isolated client class SQLClient {
             // Wrap the raw SQL stream in a PersistSQLStream so that getManyRelations,
             // verifyEntityAssociation, and key-field removal are applied per row — identical
             // to the behaviour of the streaming path in SQLProcessor.query / PersistSQLStream.next().
-            // TODO: consider batching secondary queries with WHERE FK IN (...) when rows is large.
             PersistSQLStream persistStreamObj = new (result, rowType, fields, include, typeDescriptions, self);
             stream<record {}, persist:Error?> persistStream = new (persistStreamObj);
             record {}[] rows = check from record {} row in persistStream
@@ -261,28 +260,105 @@ public isolated client class SQLClient {
         }
 
         foreach string joinKey in self.getManyRelationFields(include) {
-            sql:ParameterizedQuery query = ``;
-            JoinMetadata joinMetadata = self.joinMetadata.get(joinKey);
-
-            map<string> whereFilter = check self.getManyRelationWhereFilter('object, joinMetadata);
-            typedesc<record {}> joinRelationTypedesc = self.getJoinRelationTypedescription(typeDescriptions, include, joinKey);
-
-            query = sql:queryConcat(
-                ` SELECT `, self.getManyRelationColumnNames(joinMetadata.fieldName, fields),
-                ` FROM `, stringToParameterizedQuery(self.escape(joinMetadata.refTable)),
-                ` WHERE`, check self.getWhereClauses(whereFilter, true)
-            );
-            logQuery("SQL select query : ", query);
-            stream<record {}, sql:Error?> joinStream = self.dbClient->query(query, joinRelationTypedesc);
-            record {}[]|error arr = from record {} item in joinStream
-                select item;
-
-            if arr is error {
-                return <persist:Error>error(arr.message());
-            }
-
-            'object[joinMetadata.fieldName] = persist:convertToArray(joinRelationTypedesc, arr);
+            check self.getManyRelation('object, joinKey, fields, include, typeDescriptions);
         }
+    }
+
+    private isolated function getManyRelation(record {} 'object, string joinKey, string[] fields, string[] include, typedesc<record {}>[] typeDescriptions) returns persist:Error? {
+        JoinMetadata joinMetadata = self.joinMetadata.get(joinKey);
+        map<string> whereFilter = check self.getManyRelationWhereFilter('object, joinMetadata);
+        typedesc<record {}> joinRelationTypedesc = self.getJoinRelationTypedescription(typeDescriptions, include, joinKey);
+
+        sql:ParameterizedQuery query = sql:queryConcat(
+            ` SELECT `, self.getManyRelationColumnNames(joinMetadata.fieldName, fields),
+            ` FROM `, stringToParameterizedQuery(self.escape(joinMetadata.refTable)),
+            ` WHERE`, check self.getWhereClauses(whereFilter, true)
+        );
+        logQuery("SQL select query : ", query);
+        stream<record {}, sql:Error?> joinStream = self.dbClient->query(query, joinRelationTypedesc);
+        record {}[]|error arr = from record {} item in joinStream
+            select item;
+
+        if arr is error {
+            return <persist:Error>error(arr.message());
+        }
+
+        'object[joinMetadata.fieldName] = persist:convertToArray(joinRelationTypedesc, arr);
+    }
+
+    isolated function hasManyRelations(string[] include) returns boolean =>
+        self.getManyRelationFields(include).length() > 0;
+
+    isolated function getManyRelationsOfRows(record {}[] rows, string[] fields, string[] include, typedesc<record {}>[] typeDescriptions) returns persist:Error? {
+        foreach string joinKey in self.getManyRelationFields(include) {
+            JoinMetadata joinMetadata = self.joinMetadata.get(joinKey);
+            boolean read = joinMetadata.refColumns.length() == 1
+                && check self.getManyRelationOfRows(rows, joinKey, fields, include, typeDescriptions);
+            if !read {
+                foreach record {} row in rows {
+                    check self.getManyRelation(row, joinKey, fields, include, typeDescriptions);
+                }
+            }
+        }
+    }
+
+    private isolated function getManyRelationOfRows(record {}[] rows, string joinKey, string[] fields, string[] include,
+            typedesc<record {}>[] typeDescriptions) returns boolean|persist:Error {
+        JoinMetadata joinMetadata = self.joinMetadata.get(joinKey);
+        typedesc<record {}> relationType = self.getJoinRelationTypedescription(typeDescriptions, include, joinKey);
+        string column = joinMetadata.refColumns[0];
+
+        map<record {}[]> groups = {};
+        string[] links = [];
+        string[] values = [];
+        foreach record {} row in rows {
+            string link = (check self.getManyRelationWhereFilter(row, joinMetadata)).get(column);
+            links.push(link);
+            if !groups.hasKey(link) {
+                groups[link] = [];
+                values.push("'" + link + "'");
+            }
+        }
+
+        sql:ParameterizedQuery query = sql:queryConcat(
+            ` SELECT `, self.getManyRelationColumnNames(joinMetadata.fieldName, fields),
+            stringToParameterizedQuery(string `, ${self.escape(column)} AS ${self.escape(ROW_LINK)}`),
+            ` FROM `, stringToParameterizedQuery(self.escape(joinMetadata.refTable)),
+            ` WHERE `, stringToParameterizedQuery(string `${self.escape(column)} IN (${string:'join(", ", ...values)})`)
+        );
+        logQuery("SQL select query : ", query);
+        stream<record {}, sql:Error?> joinStream = self.dbClient->query(query, createLinkedType(relationType, ROW_LINK));
+        // The database can match a link value that is written differently from the value of the row, such as one
+        // in another case. The related records are then read for each row, where the database does the matching.
+        boolean matched = true;
+        error? result = from record {} item in joinStream
+            do {
+                record {}[]? group = groups[item.remove(ROW_LINK).toString()];
+                if group is () {
+                    matched = false;
+                } else {
+                    group.push(item);
+                }
+            };
+        if result is error {
+            return <persist:Error>error(result.message());
+        }
+        if !matched {
+            return false;
+        }
+
+        foreach int i in 0 ..< rows.length() {
+            record {}[] related = [];
+            foreach record {} item in groups.get(links[i]) {
+                record {}|error converted = item.cloneWithType(relationType);
+                if converted is error {
+                    return <persist:Error>error(converted.message());
+                }
+                related.push(converted);
+            }
+            rows[i][joinMetadata.fieldName] = persist:convertToArray(relationType, related);
+        }
+        return true;
     }
 
     # Check whether associated entries exist for the given record.

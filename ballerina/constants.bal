@@ -59,3 +59,14 @@ public final DataSourceSpecifics & readonly H2_SPECIFICS = {
     duplicateKeyStartIndicator: "Unique index or primary key violation: \"",
     duplicateKeyEndIndicator: " ON "
 };
+
+// The name of the column that holds the link value of a related record, when the related records of many rows are
+// read with one query.
+const ROW_LINK = "persist_row_link";
+
+// The number of rows whose `MANY_TO_ONE` relations are read with one query.
+const MANY_RELATION_BATCH_SIZE = 100;
+
+// The number of rows that are read ahead when `MANY_TO_ONE` relations are read. A result that holds no more rows
+// releases its connection before the related records are read.
+const MANY_RELATION_READ_AHEAD = 1000;

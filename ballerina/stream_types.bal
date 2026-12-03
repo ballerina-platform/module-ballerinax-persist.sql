@@ -120,8 +120,14 @@ public class PersistSQLStream {
             }
             foreach int 'start in int:range(0, self.rows.length(), MANY_RELATION_BATCH_SIZE) {
                 int end = int:min(self.rows.length(), 'start + MANY_RELATION_BATCH_SIZE);
-                check persistClient.getManyRelationsOfRows(self.rows.slice('start, end), self.fields, self.include,
-                        self.typeDescriptions);
+                persist:Error? relationErr = persistClient.getManyRelationsOfRows(self.rows.slice('start, end),
+                        self.fields, self.include, self.typeDescriptions);
+                if relationErr is persist:Error {
+                    // No row of this read is returned without its related records.
+                    self.rows = [];
+                    self.err = relationErr;
+                    return relationErr;
+                }
             }
         }
     }

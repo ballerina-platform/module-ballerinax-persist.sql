@@ -307,6 +307,11 @@ public isolated client class SQLClient {
         JoinMetadata joinMetadata = self.joinMetadata.get(joinKey);
         typedesc<record {}> relationType = self.getJoinRelationTypedescription(typeDescriptions, include, joinKey);
         string column = joinMetadata.refColumns[0];
+        // A related record with its own field named like the link field is read for each row.
+        typedesc<record {}>? linkedType = createLinkedType(relationType, ROW_LINK);
+        if linkedType is () {
+            return false;
+        }
 
         map<record {}[]> groups = {};
         string[] links = [];
@@ -327,7 +332,7 @@ public isolated client class SQLClient {
             ` WHERE `, stringToParameterizedQuery(string `${self.escape(column)} IN (${string:'join(", ", ...values)})`)
         );
         logQuery("SQL select query : ", query);
-        stream<record {}, sql:Error?> joinStream = self.dbClient->query(query, createLinkedType(relationType, ROW_LINK));
+        stream<record {}, sql:Error?> joinStream = self.dbClient->query(query, linkedType);
         // The database can match a link value that is written differently from the value of the row, such as one
         // in another case. The related records are then read for each row, where the database does the matching.
         boolean matched = true;

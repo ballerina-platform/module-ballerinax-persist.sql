@@ -221,7 +221,7 @@ The SQL client has the resource methods that the persist specification specifies
     | PostgreSQL, H2 | `LIMIT l` | `OFFSET o` | `LIMIT l OFFSET o` |
 
 8. With MSSQL, when the paging clause is present and `orderByClause` is the empty template, the client writes ` ORDER BY (SELECT NULL)` before the paging clause.
-9. Each related entity in the target type whose relation field is an array is read with `SELECT` statements on the table of the related entity, which select the rows whose foreign key matches a row. In a get many, one statement reads the related rows of a batch of rows when the foreign key is one column; otherwise, and in a get by key, a statement reads the related rows of one row. The query clauses do not apply to these statements.
+9. Each related entity in the target type whose relation field is an array is read with `SELECT` statements on the table of the related entity, which select the rows whose foreign key matches a row. In a get many, one statement reads the related rows of a batch of rows when the foreign key is one column and the foreign key of each related row has the same value as the key of a row in the batch; otherwise, and in a get by key, a statement reads the related rows of one row. The query clauses do not apply to these statements.
 10. The `get` many method of an SQL client returns a stream of records of the target type. The `get` many method of an eager-loading client returns an array of them, read in full before the method returns.
 
 #### 5.2.3. Query expressions

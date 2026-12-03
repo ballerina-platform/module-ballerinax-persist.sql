@@ -86,6 +86,6 @@ isolated function arrayToParameterizedQuery(string[] arr, sql:ParameterizedQuery
     return query;
 }
 
-isolated function createLinkedType(typedesc<record {}> relationType, string linkField) returns typedesc<record {}> = @java:Method {
+isolated function createLinkedType(typedesc<record {}> relationType, string linkField) returns typedesc<record {}>? = @java:Method {
     'class: "io.ballerina.stdlib.persist.sql.Utils"
 } external;

@@ -210,3 +210,39 @@ function mssqlManyRelationLinkCaseTest() returns error? {
     _ = check rainierClient->/buildings/[linkCaseBuilding().buildingCode].delete();
     check rainierClient.close();
 }
+
+// The related records of the second read cannot be read, so no row of that read is returned.
+@test:Config {
+    groups: ["building", "h2"],
+    dependsOn: [h2ManyRelationBatchTest]
+}
+function h2ManyRelationBatchErrorTest() returns error? {
+    H2RainierClient rainierClient = check new ();
+    Building[] buildings = batchBuildings();
+    Workspace[] workspaces = batchWorkspaces();
+    _ = check rainierClient->/buildings.post(buildings);
+    _ = check rainierClient->/workspaces.post(workspaces);
+
+    stream<BuildingWithWorkspaceIds, persist:Error?> buildingStream = rainierClient->/buildings;
+    foreach int i in 0 ..< MANY_RELATION_READ_AHEAD {
+        record {|BuildingWithWorkspaceIds value;|}? next = check buildingStream.next();
+        test:assertTrue(next is record {|BuildingWithWorkspaceIds value;|});
+    }
+    _ = check rainierClient->executeNativeSQL(`ALTER TABLE "Workspace" RENAME TO "WorkspaceHidden"`);
+    record {|BuildingWithWorkspaceIds value;|}|persist:Error? first = buildingStream.next();
+    record {|BuildingWithWorkspaceIds value;|}|persist:Error? second = buildingStream.next();
+    _ = check rainierClient->executeNativeSQL(`ALTER TABLE "WorkspaceHidden" RENAME TO "Workspace"`);
+    check buildingStream.close();
+    if first !is persist:Error || second !is persist:Error {
+        test:assertFail("Expected the read of the related records to fail");
+    }
+    test:assertEquals(second.message(), first.message());
+
+    foreach Workspace workspace in workspaces {
+        _ = check rainierClient->/workspaces/[workspace.workspaceId].delete();
+    }
+    foreach Building building in buildings {
+        _ = check rainierClient->/buildings/[building.buildingCode].delete();
+    }
+    check rainierClient.close();
+}

@@ -86,12 +86,15 @@ public class Utils {
      *
      * @param relationType the type of the related record
      * @param linkField    the name of the field that holds the link value
-     * @return the row type
+     * @return the row type, or `null` if the related record already has a field with the name of the link field
      */
     public static BTypedesc createLinkedType(BTypedesc relationType, BString linkField) {
         RecordType type = (RecordType) TypeUtils.getImpliedType(relationType.getDescribingType());
         Map<String, Field> fields = new HashMap<>(type.getFields());
         String name = linkField.getValue();
+        if (fields.containsKey(name)) {
+            return null;
+        }
         fields.put(name, TypeCreator.createField(PredefinedTypes.TYPE_STRING, name, SymbolFlags.OPTIONAL));
         return ValueCreator.createTypedescValue(TypeCreator.createRecordType(DEFAULT_STREAM_CONSTRAINT_NAME,
                 BALLERINA_ANNOTATIONS_MODULE, 1, fields, null, true,

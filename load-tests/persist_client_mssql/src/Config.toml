@@ -1,0 +1,7 @@
+[persist_client_mssql]
+host = "perf-db"
+port = 1433
+user = "sa"
+password = "Perf@12345"
+database = "perf"
+servicePort = 9090

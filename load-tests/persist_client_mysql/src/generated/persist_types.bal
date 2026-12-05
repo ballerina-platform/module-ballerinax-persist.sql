@@ -70,6 +70,7 @@ public type SalesOrderWithRelations record {|
     *SalesOrderOptionalized;
     CustomerOptionalized customer?;
     OrderItemOptionalized[] items?;
+    ShipmentOptionalized shipment?;
 |};
 
 # The `SalesOrder` type or a projection of it, for reads.
@@ -85,6 +86,47 @@ public type SalesOrderUpdate record {|
     time:Date placedOn?;
     # The key of the related 'Customer'.
     int customerId?;
+|};
+
+# Represents the `Shipment` entity.
+public type Shipment record {|
+    readonly int id;
+    string carrier;
+    string trackingNo;
+    time:Date shippedOn;
+    # The key of the related 'SalesOrder'.
+    int salesorderId;
+|};
+
+# Represents `Shipment` with every field optional, for projected reads.
+public type ShipmentOptionalized record {|
+    int id?;
+    string carrier?;
+    string trackingNo?;
+    time:Date shippedOn?;
+    # The key of the related 'SalesOrder'.
+    int salesorderId?;
+|};
+
+# Represents `Shipment` with its related entities, for projected reads.
+public type ShipmentWithRelations record {|
+    *ShipmentOptionalized;
+    SalesOrderOptionalized salesOrder?;
+|};
+
+# The `Shipment` type or a projection of it, for reads.
+public type ShipmentTargetType typedesc<ShipmentWithRelations>;
+
+# The fields to insert a new `Shipment`.
+public type ShipmentInsert Shipment;
+
+# The fields to update on an existing `Shipment`.
+public type ShipmentUpdate record {|
+    string carrier?;
+    string trackingNo?;
+    time:Date shippedOn?;
+    # The key of the related 'SalesOrder'.
+    int salesorderId?;
 |};
 
 # Represents the `OrderItem` entity.

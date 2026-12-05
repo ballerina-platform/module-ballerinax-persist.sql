@@ -1,0 +1,6 @@
+get_by_key	GET	/bare/get_by_key/${__Random(1,ORDERS)}	
+list_20	GET	/bare/list?size=20&offset=${__Random(0,1000)}	
+to_one	GET	/bare/to_one/${__Random(1,ORDERS)}	
+create	POST	/bare/create	{"id":${__Random(10000000,2000000000)},"name":"n","email":"e@example.com","country":"LK","tier":1}
+patch	PATCH	/bare/patch/${__Random(1,1000)}	{"tier":${__Random(1,4)}}
+to_many_20_u7@7	GET	/bare/to_many?size=20&offset=${__Random(0,1000)}	

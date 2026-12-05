@@ -9,6 +9,7 @@ data:
     -- This file is an auto-generated file by Ballerina persistence layer for model.
     -- Please verify the generated scripts and execute them against the target DB server.
 
+    DROP TABLE IF EXISTS `Shipment`;
     DROP TABLE IF EXISTS `OrderItem`;
     DROP TABLE IF EXISTS `SalesOrder`;
     DROP TABLE IF EXISTS `Product`;
@@ -79,6 +80,16 @@ data:
     	PRIMARY KEY(`id`)
     );
 
+    CREATE TABLE `Shipment` (
+    	`id` INT NOT NULL,
+    	`carrier` VARCHAR(191) NOT NULL,
+    	`trackingNo` VARCHAR(191) NOT NULL,
+    	`shippedOn` DATE NOT NULL,
+    	`salesorderId` INT UNIQUE NOT NULL,
+    	FOREIGN KEY(`salesorderId`) REFERENCES `SalesOrder`(`id`),
+    	PRIMARY KEY(`id`)
+    );
+
 
 
   02-seed.sql: |
@@ -115,6 +126,13 @@ data:
     SELECT n, CONCAT('SKU-', LPAD(n % 10000, 5, '0')), 1 + n % 9, (n % 300) + 0.50, 1 + (n - 1) DIV @fanout, 1 + (n * 7) % @orders
     FROM seq;
 
+    INSERT INTO Shipment (id, carrier, trackingNo, shippedOn, salesorderId)
+    WITH RECURSIVE seq (n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM seq WHERE n < @orders)
+    SELECT n, ELT(1 + n % 4, 'DHL', 'FEDEX', 'UPS', 'ARAMEX'), CONCAT('TRK-', LPAD(n, 10, '0')),
+           DATE_ADD('2023-01-03', INTERVAL n % 1095 DAY), 1 + (n * 7) % @orders
+    FROM seq;
+
+    ANALYZE TABLE Customer, Product, SalesOrder, OrderItem, Shipment;
     CREATE TABLE seed_done (done INT);
 
 ---

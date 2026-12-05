@@ -34,6 +34,15 @@ type SalesOrder record {|
     time:Date placedOn;
     Customer customer;
     OrderItem[] items;
+    Shipment? shipment;
+|};
+
+type Shipment record {|
+    readonly int id;
+    string carrier;
+    string trackingNo;
+    time:Date shippedOn;
+    SalesOrder salesOrder;
 |};
 
 type OrderItem record {|

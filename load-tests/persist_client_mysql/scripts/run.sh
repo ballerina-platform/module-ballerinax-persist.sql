@@ -21,13 +21,20 @@ mkdir -p "$resultsDir"
 summary="$resultsDir/summary.csv"
 header="Label,# Samples,Average,Median,90% Line,95% Line,99% Line,Min,Max,Error %,Throughput,Received KB/sec,Std. Dev.,Date,Payload,Users"
 [[ -f "$summary" ]] || echo "$header" > "$summary"
+declare -A throughput error_rate
 
 while IFS=$'\t' read -r name method path body; do
     [[ -z "$name" ]] && continue
+    # A scenario named name@count runs with that many users.
+    scenario_users="$users"
+    if [[ "$name" == *@* ]]; then
+        scenario_users="${name##*@}"
+        name="${name%@*}"
+    fi
     echo "-------- $name --------"
     jtl="$resultsDir/$name.jtl"
     rm -f "$jtl"
-    jmeter -n -t "$scriptsDir/request.jmx" -l "$jtl" -Jusers="$users" -Jduration="$duration" -JrampUpPeriod=30 \
+    jmeter -n -t "$scriptsDir/request.jmx" -l "$jtl" -Jusers="$scenario_users" -Jduration="$duration" -JrampUpPeriod=30 \
         -Jhost=bal.perf.test -Jport=80 -Jprotocol=http -Jmethod="$method" \
         -Jpath="${path//ORDERS/$orders}" -Jbody="${body//ORDERS/$orders}" \
         -Jjmeter.save.saveservice.output_format=csv -Jjmeter.save.saveservice.print_field_names=true \
@@ -54,7 +61,33 @@ while IFS=$'\t' read -r name method path body; do
                 times[at(0.95)], times[at(0.99)], times[1], times[n], 100 * errors / n, n / span,
                 bytes / 1024 / span, sd
         }')
-    echo "$name,$row,$(date +%s),0,$users" >> "$summary"
-    echo "PERF_RESULT,$test_name,$name,$users,$row"
+    echo "$name,$row,$(date +%s),0,$scenario_users" >> "$summary"
+    echo "PERF_RESULT,$test_name,$name,$scenario_users,$row"
+    error_rate[$name]=$(cut -d',' -f9 <<< "$row" | tr -d '%')
+    throughput[$name]=$(cut -d',' -f10 <<< "$row")
     rm -f "$jtl"
 done < "$scriptsDir/scenarios.tsv"
+
+# A scenario fails the check when its req/s is below half of its baseline or more than 0.1% of its requests fail.
+# Half leaves room for the run-to-run spread between clusters. The last summary row gives the share of failed
+# scenarios as its error rate, which is the figure the load-test framework reports for the test.
+baselines="$scriptsDir/baselines.tsv"
+if [[ -f "$baselines" ]]; then
+    checked=0
+    failed=0
+    while IFS=$'\t' read -r name baseline; do
+        if [[ -z "$name" || "$name" == \#* ]]; then
+            continue
+        fi
+        checked=$((checked + 1))
+        verdict=$(awk -v r="${throughput[$name]:-0}" -v b="$baseline" -v e="${error_rate[$name]:-100}" \
+            'BEGIN { print (r < b / 2 || e > 0.1) ? "FAIL" : "OK" }')
+        if [[ "$verdict" == "FAIL" ]]; then
+            failed=$((failed + 1))
+        fi
+        echo "BASELINE_CHECK,$test_name,$name,${throughput[$name]:-0},$baseline,${error_rate[$name]:-100}%,$verdict"
+    done < "$baselines"
+    share=$(awk -v f="$failed" -v c="$checked" 'BEGIN { printf "%.2f", c ? 100 * f / c : 100 }')
+    echo "baseline_check,$checked,0,0,0,0,0,0,0,$share%,0,0,0,$(date +%s),0,$users" >> "$summary"
+    echo "BASELINE_CHECK,$test_name,$failed of $checked scenarios failed"
+fi

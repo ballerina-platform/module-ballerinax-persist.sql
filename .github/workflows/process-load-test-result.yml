@@ -12,3 +12,16 @@ jobs:
     secrets:
       ballerina_bot_token: ${{ secrets.BALLERINA_BOT_TOKEN }}
       ballerina_reviewer_bot_token: ${{ secrets.BALLERINA_REVIEWER_BOT_TOKEN }}
+
+  check_daily_test:
+    name: Check the daily load test against its baselines
+    runs-on: ubuntu-latest
+    steps:
+      # The daily test reports the share of its scenarios that fell below half of their baseline req/s, or had
+      # errors, as its error rate.
+      - name: Fail when a daily scenario fell below its baseline
+        env:
+          RESULTS: ${{ toJson(github.event.client_payload.results) }}
+        run: |
+          echo "$RESULTS" | jq -e '[.[] | select(.name | endswith("_daily"))
+            | select(.status != "success" or ((.errorRate // "100") | tonumber) > 0)] | length == 0'

@@ -77,6 +77,41 @@ type ProductWithItems record {|
     |}[] orderItems;
 |};
 
+type ShipmentRow record {|
+    int id;
+    string carrier;
+    string trackingNo;
+    time:Date shippedOn;
+    int salesorderId;
+|};
+
+type ShipmentWithOrder record {|
+    int id;
+    string carrier;
+    OrderRow salesOrder;
+|};
+
+type OrderWithShipment record {|
+    int id;
+    string status;
+    ShipmentRow shipment?;
+|};
+
+type CustomerWithOrders record {|
+    int id;
+    string name;
+    OrderRow[] orders;
+|};
+
+type ItemWithOrder record {|
+    int id;
+    int quantity;
+    record {|
+        int id;
+        string status;
+    |} salesOrder;
+|};
+
 type ProductNarrow record {|
     int id;
     string name;
@@ -128,6 +163,46 @@ service /bare on new http:Listener(servicePort) {
 
     resource function get many_to_many_rev/[int id]() returns ProductWithItems|error {
         return persistClient->/products/[id];
+    }
+
+    resource function get one_one_fk/[int id]() returns ShipmentWithOrder|error {
+        return persistClient->/shipments/[id];
+    }
+
+    resource function get one_one_fk_list(int size, int offset) returns ShipmentWithOrder[]|error {
+        stream<ShipmentWithOrder, persist:Error?> rows = persistClient->/shipments(
+            orderByClause = `Shipment.id`, limitClause = `${size}`, offsetClause = `${offset}`);
+        return from ShipmentWithOrder row in rows
+            select row;
+    }
+
+    resource function get one_one_inv/[int id]() returns OrderWithShipment|error {
+        return persistClient->/salesorders/[id];
+    }
+
+    resource function get one_one_inv_list(int size, int offset) returns OrderWithShipment[]|error {
+        stream<OrderWithShipment, persist:Error?> rows = persistClient->/salesorders(
+            orderByClause = `SalesOrder.id`, limitClause = `${size}`, offsetClause = `${offset}`);
+        return from OrderWithShipment row in rows
+            select row;
+    }
+
+    resource function get to_one_list(int size, int offset) returns OrderWithCustomer[]|error {
+        stream<OrderWithCustomer, persist:Error?> rows = persistClient->/salesorders(
+            orderByClause = `SalesOrder.id`, limitClause = `${size}`, offsetClause = `${offset}`);
+        return from OrderWithCustomer row in rows
+            select row;
+    }
+
+    resource function get one_many/[int id]() returns CustomerWithOrders|error {
+        return persistClient->/customers/[id];
+    }
+
+    resource function get many_many_rev/[int productId]() returns ItemWithOrder[]|error {
+        stream<ItemWithOrder, persist:Error?> rows = persistClient->/orderitems(
+            whereClause = `OrderItem.productId = ${productId}`);
+        return from ItemWithOrder row in rows
+            select row;
     }
 
     resource function get wide_2_fields(int size, int offset) returns ProductNarrow[]|error {

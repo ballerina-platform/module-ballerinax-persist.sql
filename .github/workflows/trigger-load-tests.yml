@@ -15,6 +15,8 @@ on:
         description: 'Branch of the given repository'
         default: ''
         required: false
+  schedule:
+    - cron: '0 17 * * *'
 
 jobs:
   call_stdlib_trigger_load_test_workflow:
@@ -26,7 +28,8 @@ jobs:
       runtime_artifacts_url: 'https://api.github.com/repos/ballerina-platform/module-ballerinax-persist.sql/actions/artifacts'
       dispatch_type: 'persist-sql-load-test'
       cluster_name: ${{ inputs.clusterName }}
-      tests: ${{ inputs.tests }}
+      # The scheduled run takes the short daily test only; the full tests run on dispatch, before a release.
+      tests: ${{ github.event_name == 'schedule' && 'persist_client_mysql_daily' || inputs.tests }}
       branch: ${{ inputs.branch }}
     secrets:
       ballerina_bot_token: ${{ secrets.BALLERINA_BOT_TOKEN }}

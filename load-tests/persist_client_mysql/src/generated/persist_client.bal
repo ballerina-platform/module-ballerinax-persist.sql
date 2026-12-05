@@ -12,6 +12,7 @@ import ballerinax/persist.sql as psql;
 
 const CUSTOMER = "customers";
 const SALES_ORDER = "salesorders";
+const SHIPMENT = "shipments";
 const ORDER_ITEM = "orderitems";
 const PRODUCT = "products";
 
@@ -61,13 +62,37 @@ public isolated client class Client {
                 "items[].quantity": {relation: {entityName: "items", refField: "quantity"}},
                 "items[].price": {relation: {entityName: "items", refField: "price"}},
                 "items[].salesorderId": {relation: {entityName: "items", refField: "salesorderId"}},
-                "items[].productId": {relation: {entityName: "items", refField: "productId"}}
+                "items[].productId": {relation: {entityName: "items", refField: "productId"}},
+                "shipment.id": {relation: {entityName: "shipment", refField: "id"}},
+                "shipment.carrier": {relation: {entityName: "shipment", refField: "carrier"}},
+                "shipment.trackingNo": {relation: {entityName: "shipment", refField: "trackingNo"}},
+                "shipment.shippedOn": {relation: {entityName: "shipment", refField: "shippedOn"}},
+                "shipment.salesorderId": {relation: {entityName: "shipment", refField: "salesorderId"}}
             },
             keyFields: ["id"],
             joinMetadata: {
                 customer: {entity: Customer, fieldName: "customer", refTable: "Customer", refColumns: ["id"], joinColumns: ["customerId"], 'type: psql:ONE_TO_MANY},
-                items: {entity: OrderItem, fieldName: "items", refTable: "OrderItem", refColumns: ["salesorderId"], joinColumns: ["id"], 'type: psql:MANY_TO_ONE}
+                items: {entity: OrderItem, fieldName: "items", refTable: "OrderItem", refColumns: ["salesorderId"], joinColumns: ["id"], 'type: psql:MANY_TO_ONE},
+                shipment: {entity: Shipment, fieldName: "shipment", refTable: "Shipment", refColumns: ["salesorderId"], joinColumns: ["id"], 'type: psql:ONE_TO_ONE}
             }
+        },
+        [SHIPMENT]: {
+            entityName: "Shipment",
+            tableName: "Shipment",
+            fieldMetadata: {
+                id: {columnName: "id"},
+                carrier: {columnName: "carrier"},
+                trackingNo: {columnName: "trackingNo"},
+                shippedOn: {columnName: "shippedOn"},
+                salesorderId: {columnName: "salesorderId"},
+                "salesOrder.id": {relation: {entityName: "salesOrder", refField: "id"}},
+                "salesOrder.status": {relation: {entityName: "salesOrder", refField: "status"}},
+                "salesOrder.total": {relation: {entityName: "salesOrder", refField: "total"}},
+                "salesOrder.placedOn": {relation: {entityName: "salesOrder", refField: "placedOn"}},
+                "salesOrder.customerId": {relation: {entityName: "salesOrder", refField: "customerId"}}
+            },
+            keyFields: ["id"],
+            joinMetadata: {salesOrder: {entity: SalesOrder, fieldName: "salesOrder", refTable: "SalesOrder", refColumns: ["id"], joinColumns: ["salesorderId"], 'type: psql:ONE_TO_ONE}}
         },
         [ORDER_ITEM]: {
             entityName: "OrderItem",
@@ -176,6 +201,7 @@ public isolated client class Client {
         self.persistClients = {
             [CUSTOMER]: check new (dbClient, self.metadata.get(CUSTOMER), psql:MYSQL_SPECIFICS),
             [SALES_ORDER]: check new (dbClient, self.metadata.get(SALES_ORDER), psql:MYSQL_SPECIFICS),
+            [SHIPMENT]: check new (dbClient, self.metadata.get(SHIPMENT), psql:MYSQL_SPECIFICS),
             [ORDER_ITEM]: check new (dbClient, self.metadata.get(ORDER_ITEM), psql:MYSQL_SPECIFICS),
             [PRODUCT]: check new (dbClient, self.metadata.get(PRODUCT), psql:MYSQL_SPECIFICS)
         };
@@ -316,6 +342,76 @@ public isolated client class Client {
         psql:SQLClient sqlClient;
         lock {
             sqlClient = self.persistClients.get(SALES_ORDER);
+        }
+        _ = check sqlClient.runDeleteQuery(id);
+        return result;
+    }
+
+    # Get rows from Shipment table.
+    #
+    # + targetType - Defines which fields to retrieve from the results
+    # + whereClause - SQL WHERE clause to filter the results (e.g., `column_name = value`)
+    # + orderByClause - SQL ORDER BY clause to sort the results (e.g., `column_name ASC`)
+    # + limitClause - SQL LIMIT clause to limit the number of results (e.g., `10`)
+    # + groupByClause - SQL GROUP BY clause to group the results (e.g., `column_name`)
+    # + offsetClause - Number of rows to skip before returning results (e.g., `10`)
+    # + return - A collection of matching records or an error
+    isolated resource function get shipments(ShipmentTargetType targetType = <>, sql:ParameterizedQuery whereClause = ``, sql:ParameterizedQuery orderByClause = ``, sql:ParameterizedQuery limitClause = ``, sql:ParameterizedQuery groupByClause = ``, sql:ParameterizedQuery offsetClause = ``) returns stream<targetType, persist:Error?> = @java:Method {
+        'class: "io.ballerina.stdlib.persist.sql.datastore.MySQLProcessor",
+        name: "queryWithOffset"
+    } external;
+
+    # Get row from Shipment table.
+    #
+    # + id - The value of the primary key field id
+    # + targetType - Defines which fields to retrieve from the result
+    # + return - The matching record or an error
+    isolated resource function get shipments/[int id](ShipmentTargetType targetType = <>) returns targetType|persist:Error = @java:Method {
+        'class: "io.ballerina.stdlib.persist.sql.datastore.MySQLProcessor",
+        name: "queryOne"
+    } external;
+
+    # Insert rows into Shipment table.
+    #
+    # + data - A list of records to be inserted
+    # + return - The primary key value(s) of the inserted rows or an error
+    isolated resource function post shipments(ShipmentInsert[] data) returns int[]|persist:Error {
+        psql:SQLClient sqlClient;
+        lock {
+            sqlClient = self.persistClients.get(SHIPMENT);
+        }
+        _ = check sqlClient.runBatchInsertQuery(data);
+        return from ShipmentInsert inserted in data
+            select inserted.id;
+    }
+
+    # Update row in Shipment table.
+    #
+    # + id - The value of the primary key field id
+    # + value - The record containing updated field values
+    # + return - The updated record or an error
+    isolated resource function put shipments/[int id](ShipmentUpdate value) returns Shipment|persist:Error {
+        psql:SQLClient sqlClient;
+        lock {
+            sqlClient = self.persistClients.get(SHIPMENT);
+        }
+        _ = check sqlClient.runUpdateQuery(id, value);
+        Shipment|persist:Error result = self->/shipments/[id].get();
+        if result is Shipment || result is persist:NotFoundError {
+            return result;
+        }
+        return error persist:ReadBackError(string `The record was updated but could not be read back: ${result.message()}`, result);
+    }
+
+    # Delete row from Shipment table.
+    #
+    # + id - The value of the primary key field id
+    # + return - The deleted record or an error
+    isolated resource function delete shipments/[int id]() returns Shipment|persist:Error {
+        Shipment result = check self->/shipments/[id].get();
+        psql:SQLClient sqlClient;
+        lock {
+            sqlClient = self.persistClients.get(SHIPMENT);
         }
         _ = check sqlClient.runDeleteQuery(id);
         return result;

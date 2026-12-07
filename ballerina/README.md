@@ -11,6 +11,52 @@ Ballerina Persist provides a powerful and type-safe way to interact with relatio
 - Efficient connection management and resource handling
 - GraalVM compatible for native image builds
 
+## Expose the tables as a REST or GraphQL API
+
+To expose the tables of a database over HTTP or GraphQL without writing a service, generate a data service with `bal persist`. For an existing database, one command creates the model from its tables and enables the service, and `bal build` generates it:
+
+```
+$ bal persist pull --datastore mysql --host localhost --port 3306 --user root --database db --dataservice http
+```
+
+`--datastore` takes `mysql`, `mssql` or `postgresql`, and `--dataservice` takes `http` or `graphql`. `bal build` creates `Config.toml` with the database connection values; fill them in and start the service with `bal run`.
+
+It serves each table as it is: create, read, update and delete, with filters, sorting, paging and relations. For the command's options, see `ballerina/tool.persist`; for the paths and query parameters of the HTTP service, `ballerina/dataservice.http`; and for the GraphQL schema, `ballerina/dataservice.graphql`.
+
+## Use the generated client in a service
+
+For custom logic, write a service that calls the generated client. For an existing database, `bal persist pull` creates the model from its tables. Each entity is a resource of the client, the calls take part in a Ballerina `transaction`, and `queryNativeSQL` and `executeNativeSQL` run SQL that the resources do not cover, such as an aggregate or a conditional update. For example, with `Product` and `Order` entities generated into the `db` module of the `shop` package:
+
+```ballerina
+import ballerina/http;
+import ballerinax/persist.sql as psql;
+import shop.db;
+
+type InsufficientStock distinct error;
+
+final db:Client dbClient = check new ();
+
+service /orders on new http:Listener(9090) {
+
+    resource function post .(db:OrderInsert request) returns http:Created|http:Conflict|error {
+        transaction {
+            // Decrements the stock only when it covers the order, so two orders cannot take the same stock.
+            psql:ExecutionResult result = check dbClient->executeNativeSQL(`
+                UPDATE Product SET stock = stock - ${request.quantity}
+                WHERE id = ${request.productId} AND stock >= ${request.quantity}`);
+            if result.affectedRowCount != 1 {
+                fail error InsufficientStock("insufficient stock");
+            }
+            _ = check dbClient->/orders.post([request]);
+            check commit;
+        } on fail error e {
+            return e is InsufficientStock ? http:CONFLICT : e;
+        }
+        return http:CREATED;
+    }
+}
+```
+
 ## How to use with `bal persist`
 
 By default, `bal persist` utilizes the in-memory data store. Therefore, you must explicitly specify an SQL data store as follows:
@@ -271,7 +317,7 @@ You need to set values for the following basic configuration parameters in the `
 |:----------:|:------------------------------------:|
 |    host    |    The hostname of the DB server.    |
 |    port    |      The port of the DB server.      |
-|  username  |    The username of the DB server.    |
+|    user    |    The username of the DB server.    |
 |  password  |    The password of the DB server.    |
 |  database  | The name of the database to be used. |
 

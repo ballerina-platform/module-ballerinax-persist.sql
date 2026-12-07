@@ -12,6 +12,8 @@ This library provides relation database support for the `bal persist` feature, w
 
 The `persist` command will make it easy to enable `bal persist` feature in a Ballerina project. With this support, users need not worry about the persistence in a project. Users can define an entity data model, validate the model and generate `persist` clients for SQL, which provide convenient APIs to store and query data in a data store.
 
+To expose the tables of a database as a REST or GraphQL API without writing a service, generate a data service with `bal persist`: see `ballerina/tool.persist` and `ballerina/dataservice`.
+
 For more information, see [`persist.sql` API Documentation](https://lib.ballerina.io/ballerinax/persist.sql/latest).
 
 ## Issues and projects

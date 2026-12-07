@@ -62,7 +62,7 @@ service /orders on new http:Listener(9090) {
 }
 ```
 
-The SQL of a native SQL method is the database's own. MySQL takes the table and column names as they are written here. PostgreSQL and H2 need each name quoted as the model has it, such as `"Product"` and `"stock"`, because the generated schema creates them quoted.
+The SQL of a native SQL method is the database's own, so it uses the table and column names of the database, which are those of `@sql:Name` where the model maps a name. MySQL takes the names as they are written here. PostgreSQL and H2 need each name quoted in the case the database has it, such as `"Product"` and `"stock"`, because the generated schema creates them quoted.
 
 ## How to use with `bal persist`
 

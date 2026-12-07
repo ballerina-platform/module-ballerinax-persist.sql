@@ -211,6 +211,98 @@ function mssqlManyRelationLinkCaseTest() returns error? {
     check rainierClient.close();
 }
 
+// The building code holds the characters that end or escape an SQL string literal.
+function linkQuoteBuilding() returns Building => {
+    buildingCode: "O'Brien\\",
+    city: "Colombo",
+    state: "Western Province",
+    country: "Sri Lanka",
+    postalCode: "10370",
+    'type: "rented"
+};
+
+function linkQuoteWorkspace() returns Workspace => {
+    workspaceId: "linkquote-workspace",
+    workspaceType: "small",
+    locationBuildingCode: linkQuoteBuilding().buildingCode
+};
+
+function assertLinkQuoteBuilding(stream<BuildingWithWorkspaceIds, persist:Error?> buildingStream) returns error? {
+    string code = linkQuoteBuilding().buildingCode;
+    BuildingWithWorkspaceIds[] buildings = check from BuildingWithWorkspaceIds building in buildingStream
+        where building.buildingCode == code
+        select building;
+    test:assertEquals(buildings, [{buildingCode: code, workspaces: [{workspaceId: "linkquote-workspace"}]}]);
+}
+
+@test:Config {
+    groups: ["building", "h2"]
+}
+function h2ManyRelationLinkQuoteTest() returns error? {
+    H2RainierClient rainierClient = check new ();
+    _ = check rainierClient->/buildings.post([linkQuoteBuilding()]);
+    _ = check rainierClient->/workspaces.post([linkQuoteWorkspace()]);
+
+    stream<BuildingWithWorkspaceIds, persist:Error?> buildingStream = rainierClient->/buildings;
+    error? result = assertLinkQuoteBuilding(buildingStream);
+
+    _ = check rainierClient->/workspaces/[linkQuoteWorkspace().workspaceId].delete();
+    _ = check rainierClient->/buildings/[linkQuoteBuilding().buildingCode].delete();
+    check rainierClient.close();
+    check result;
+}
+
+@test:Config {
+    groups: ["building", "mysql"]
+}
+function mysqlManyRelationLinkQuoteTest() returns error? {
+    MySQLRainierClient rainierClient = check new ();
+    _ = check rainierClient->/buildings.post([linkQuoteBuilding()]);
+    _ = check rainierClient->/workspaces.post([linkQuoteWorkspace()]);
+
+    stream<BuildingWithWorkspaceIds, persist:Error?> buildingStream = rainierClient->/buildings;
+    error? result = assertLinkQuoteBuilding(buildingStream);
+
+    _ = check rainierClient->/workspaces/[linkQuoteWorkspace().workspaceId].delete();
+    _ = check rainierClient->/buildings/[linkQuoteBuilding().buildingCode].delete();
+    check rainierClient.close();
+    check result;
+}
+
+@test:Config {
+    groups: ["building", "mssql"]
+}
+function mssqlManyRelationLinkQuoteTest() returns error? {
+    MSSQLRainierClient rainierClient = check new ();
+    _ = check rainierClient->/buildings.post([linkQuoteBuilding()]);
+    _ = check rainierClient->/workspaces.post([linkQuoteWorkspace()]);
+
+    stream<BuildingWithWorkspaceIds, persist:Error?> buildingStream = rainierClient->/buildings;
+    error? result = assertLinkQuoteBuilding(buildingStream);
+
+    _ = check rainierClient->/workspaces/[linkQuoteWorkspace().workspaceId].delete();
+    _ = check rainierClient->/buildings/[linkQuoteBuilding().buildingCode].delete();
+    check rainierClient.close();
+    check result;
+}
+
+@test:Config {
+    groups: ["building", "postgresql"]
+}
+function postgresqlManyRelationLinkQuoteTest() returns error? {
+    PostgreSQLRainierClient rainierClient = check new ();
+    _ = check rainierClient->/buildings.post([linkQuoteBuilding()]);
+    _ = check rainierClient->/workspaces.post([linkQuoteWorkspace()]);
+
+    stream<BuildingWithWorkspaceIds, persist:Error?> buildingStream = rainierClient->/buildings;
+    error? result = assertLinkQuoteBuilding(buildingStream);
+
+    _ = check rainierClient->/workspaces/[linkQuoteWorkspace().workspaceId].delete();
+    _ = check rainierClient->/buildings/[linkQuoteBuilding().buildingCode].delete();
+    check rainierClient.close();
+    check result;
+}
+
 // The related records of the second read cannot be read, so no row of that read is returned.
 @test:Config {
     groups: ["building", "h2"],
@@ -224,7 +316,7 @@ function h2ManyRelationBatchErrorTest() returns error? {
     _ = check rainierClient->/workspaces.post(workspaces);
 
     stream<BuildingWithWorkspaceIds, persist:Error?> buildingStream = rainierClient->/buildings;
-    foreach int i in 0 ..< MANY_RELATION_READ_AHEAD {
+    foreach int i in 0 ..< manyRelationReadAhead {
         record {|BuildingWithWorkspaceIds value;|}? next = check buildingStream.next();
         test:assertTrue(next is record {|BuildingWithWorkspaceIds value;|});
     }

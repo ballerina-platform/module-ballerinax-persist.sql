@@ -313,15 +313,20 @@ public isolated client class SQLClient {
             return false;
         }
 
+        string linkField = check self.getFieldFromColumn(joinMetadata.joinColumns[0]);
         map<record {}[]> groups = {};
         string[] links = [];
-        string[] values = [];
+        sql:Value[] values = [];
         foreach record {} row in rows {
-            string link = (check self.getManyRelationWhereFilter(row, joinMetadata)).get(column);
+            anydata value = row[linkField];
+            if value !is sql:Value {
+                return false;
+            }
+            string link = value.toString();
             links.push(link);
             if !groups.hasKey(link) {
                 groups[link] = [];
-                values.push("'" + link + "'");
+                values.push(value);
             }
         }
 
@@ -329,12 +334,13 @@ public isolated client class SQLClient {
             ` SELECT `, self.getManyRelationColumnNames(joinMetadata.fieldName, fields),
             stringToParameterizedQuery(string `, ${self.escape(column)} AS ${self.escape(ROW_LINK)}`),
             ` FROM `, stringToParameterizedQuery(self.escape(joinMetadata.refTable)),
-            ` WHERE `, stringToParameterizedQuery(string `${self.escape(column)} IN (${string:'join(", ", ...values)})`)
+            ` WHERE `, stringToParameterizedQuery(self.escape(column)), ` IN (`, sql:arrayFlattenQuery(values), `)`
         );
         logQuery("SQL select query : ", query);
         stream<record {}, sql:Error?> joinStream = self.dbClient->query(query, linkedType);
-        // The database can match a link value that is written differently from the value of the row, such as one
-        // in another case. The related records are then read for each row, where the database does the matching.
+        // The rows are matched by the string form of the link value. The database can match a link value that is
+        // written differently from the value of the row, such as a string in another case or a decimal with another
+        // scale. The related records are then read for each row, where the database does the matching.
         boolean matched = true;
         error? result = from record {} item in joinStream
             do {

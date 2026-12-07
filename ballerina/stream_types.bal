@@ -17,6 +17,10 @@
 import ballerina/sql;
 import ballerina/persist;
 
+# The number of rows that a get many reads ahead to read their to-many relations in batches.
+# A result with no more rows than this releases its connection before the related records are read.
+configurable int manyRelationReadAhead = 1000;
+
 public class PersistSQLStream {
 
     private stream<record {}, sql:Error?>? anydataStream;
@@ -88,7 +92,7 @@ public class PersistSQLStream {
         }
         SQLClient persistClient = <SQLClient>self.persistClient;
         boolean hasManyRelations = persistClient.hasManyRelations(self.include);
-        int size = hasManyRelations ? MANY_RELATION_READ_AHEAD : 1;
+        int size = hasManyRelations ? int:max(manyRelationReadAhead, 1) : 1;
         record {}? pending = self.pending;
         if pending is record {} {
             self.rows.push(pending);

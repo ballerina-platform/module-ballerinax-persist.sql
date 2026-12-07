@@ -37,7 +37,7 @@ For the command's options, see [`ballerina/tool.persist`](https://central.baller
 
 ## Use the generated client in a service
 
-For custom logic, write a service that calls the generated client. For an existing database, `bal persist pull` creates the model from its tables. Each entity is a resource of the client, the calls take part in a Ballerina `transaction`, and `queryNativeSQL` and `executeNativeSQL` run SQL that the resources do not cover, such as an aggregate or a conditional update. For example, with `Product` and `Order` entities generated into the `db` module of the `shop` package:
+For custom logic, write a service that calls the generated client. For an existing database, `bal persist pull` creates the model from its tables. Each entity is a resource of the client, the calls take part in a Ballerina `transaction`, and `queryNativeSQL` and `executeNativeSQL` run SQL that the resources do not cover, such as an aggregate or a conditional update. For example, with the `Product` and `Order` entities of a MySQL database generated into the `db` module of the `shop` package:
 
 ```ballerina
 import ballerina/http;
@@ -72,7 +72,7 @@ service /orders on new http:Listener(9090) {
 }
 ```
 
-The SQL of a native SQL method is the database's own, so write its identifiers as the database needs them, such as `"Product"` in PostgreSQL.
+The SQL of a native SQL method is the database's own. MySQL takes the table and column names as they are written here. PostgreSQL and H2 need each name quoted as the model has it, such as `"Product"` and `"stock"`, because the generated schema creates them quoted.
 
 ## How to use with `bal persist`
 

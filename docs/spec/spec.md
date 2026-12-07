@@ -221,7 +221,7 @@ The SQL client has the resource methods that the persist specification specifies
     | PostgreSQL, H2 | `LIMIT l` | `OFFSET o` | `LIMIT l OFFSET o` |
 
 8. With MSSQL, when the paging clause is present and `orderByClause` is the empty template, the client writes ` ORDER BY (SELECT NULL)` before the paging clause.
-9. For each row, each related entity in the target type whose relation field is an array is read with a separate `SELECT` statement on the table of the related entity, which selects the rows whose foreign key matches the row. The query clauses do not apply to that statement.
+9. Each related entity in the target type whose relation field is an array is read with `SELECT` statements on the table of the related entity, which select the rows whose foreign key matches a row. In a get many, when the foreign key is one column, one statement can read the related rows of a batch of rows; otherwise, and in a get by key, a statement reads the related rows of one row. The query clauses do not apply to these statements. To form the batches, the client reads up to `manyRelationReadAhead` rows of the result ahead, which is a configurable variable of the `ballerinax/persist.sql` module with the default `1000`. A result with more rows than this keeps its connection while the related rows are read.
 10. The `get` many method of an SQL client returns a stream of records of the target type. The `get` many method of an eager-loading client returns an array of them, read in full before the method returns.
 
 #### 5.2.3. Query expressions

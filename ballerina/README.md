@@ -21,7 +21,7 @@ $ bal persist pull --datastore mysql --host localhost --port 3306 --user root --
 
 `--datastore` takes `mysql`, `mssql` or `postgresql`, and `--dataservice` takes `http` or `graphql`. `bal build` creates `Config.toml` with the database connection values; fill them in and start the service with `bal run`.
 
-It serves each exposed table as it is: create, read, update and delete, with filters, sorting, paging and relations. `pull` names in a warning each table that it cannot expose, such as one with an unsupported column type. The service has no authentication unless it is enabled, so enable it, and expose only the tables and operations that callers need, before deploying it.
+It serves each exposed table as it is: create, read, update and delete, with filters, sorting, paging and relations. `pull` names in a warning each table that it cannot expose, such as one with an unsupported column type. The service has no authentication unless it is enabled, with `auth = true` in the `[tool.persist.options.dataservice]` table of `Ballerina.toml`. Enable it, and expose only the tables and operations that callers need, before deploying the service.
 
 For the command's options, see [`ballerina/tool.persist`](https://central.ballerina.io/ballerina/tool.persist/latest); for the paths and query parameters of the HTTP service and its authentication, [`ballerina/dataservice.http`](https://central.ballerina.io/ballerina/dataservice.http/latest); and for the GraphQL schema, [`ballerina/dataservice.graphql`](https://central.ballerina.io/ballerina/dataservice.graphql/latest).
 
